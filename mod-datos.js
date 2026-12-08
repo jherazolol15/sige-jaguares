@@ -1347,7 +1347,8 @@ function bloques(j, R) {
     });
     const head = `<table class="rp-t"><tr><th>Fecha</th><th>Rival</th><th class="c">Resultado</th><th>Condición</th><th>Minutos</th>${gk ? '<th class="c">GR</th><th class="c">PA</th>' : '<th class="c">G</th><th class="c">A</th>'}<th class="c">Nota</th><th class="c">Tarjetas</th></tr>`;
     const nota = '<p style="font-size:10.5px;color:#46607A;margin:4px 0 0">Solo partidos en los que fue convocado (' + msConv.length + " de " + ms.length + ')' + (gk ? ". GR: goles recibidos con él en cancha (✓ valla invicta). PA: penales atajados." : ".") + '</p>';
-    for (let i = 0; i < filas.length; i += 16) out.push(`<h4>Partido a partido${i ? " (continuación)" : ""}</h4>${head}${filas.slice(i, i + 16).join("")}</table>${i + 16 >= filas.length ? nota : ""}`);
+    // 08/12: un solo bloque que se parte fila por fila al paginar (antes, 16 filas fijas que saltaban enteras a la página 2)
+    out.push({ h: "Partido a partido", head, filas, nota });
   }
   // Asistencia
   const ses = sessionsOf(j.id).filter(x => enRango(x.fecha, R)), cnt = a => ses.filter(x => x.asis === a).length;
@@ -1393,9 +1394,30 @@ async function paginas(j, R) {
   const nueva = () => { const p = document.createElement("div"); p.className = "rp-page"; p.innerHTML = cabecera(R) + '<div class="rp-body"></div><div class="rp-foot"></div>'; host.appendChild(p); body = p.querySelector(".rp-body"); pages.push(p); };
   nueva();
   try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const lleno = () => body.scrollHeight > body.clientHeight + 1;
   for (const b of bloques(j, R)) {
+    if (typeof b === "object") { tablaPartida(b); continue; }
     const el = document.createElement("div"); el.className = "rp-blk"; el.innerHTML = b; body.appendChild(el);
-    if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) { el.remove(); nueva(); body.appendChild(el); }
+    if (lleno() && body.children.length > 1) { el.remove(); nueva(); body.appendChild(el); }
+  }
+  /** Tabla larga: llena el espacio libre de la página fila por fila y sigue en la siguiente con su encabezado. */
+  function tablaPartida(b) {
+    let i = 0, cont = false;
+    while (i < b.filas.length) {
+      const el = document.createElement("div"); el.className = "rp-blk";
+      el.innerHTML = `<h4>${b.h}${cont ? " (continuación)" : ""}</h4>${b.head}</table>`; body.appendChild(el);
+      const tb = el.querySelector("table").tBodies[0], t = document.createElement("tbody");
+      let n = 0;
+      while (i < b.filas.length) {
+        t.innerHTML = b.filas[i]; const tr = t.firstElementChild; tb.appendChild(tr);
+        if (lleno() && (n || body.children.length > 1)) { tr.remove(); break; }
+        i++; n++;
+      }
+      if (!n) { el.remove(); nueva(); continue; }   // no cupo ni una fila: empieza en la página siguiente
+      if (i < b.filas.length) { nueva(); cont = true; }
+    }
+    const el = document.createElement("div"); el.className = "rp-blk"; el.innerHTML = b.nota; body.appendChild(el);
+    if (lleno() && body.children.length > 1) { el.remove(); nueva(); body.appendChild(el); }
   }
   const hoy = dLong(new Date());
   pages.forEach((p, i) => { p.querySelector(".rp-foot").innerHTML = `<span>${esc(CLUB.nombre || "")} · Centro de datos</span><span>Generado el ${hoy} · Página ${i + 1} de ${pages.length}</span>`; });
