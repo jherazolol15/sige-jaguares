@@ -400,7 +400,7 @@ function vJugadores(){
   const ms=fMatches();const q=S.q.trim().toLowerCase();
   const list=fJug().filter(j=>!q||(j.nombre+" "+j.dorsal+" "+j.pos1).toLowerCase().includes(q));
   const groups=[["por","Porteros"],["def","Defensas"],["med","Mediocampistas"],["del","Delanteros y extremos"],["","Sin posición"]];
-  let h=`${subnav(SUBJ,"jugadores")}<h2>Jugadores</h2>${groupChips()}${compChips()}<input class="search" id="q" type="search" placeholder="Buscar por nombre, dorsal o posición" value="${esc(S.q)}" autocomplete="off"><button class="btn wide" data-act="inf-todos">Informe PDF de todos (ZIP)</button>`;
+  let h=`${subnav(SUBJ,"jugadores")}<h2>Jugadores</h2>${groupChips()}${compChips()}<input class="search" id="q" type="search" placeholder="Buscar por nombre, dorsal o posición" value="${esc(S.q)}" autocomplete="off"><button class="btn wide" data-act="inf-todos">Informe PDF de todos (ZIP o un solo PDF)</button>`;
   groups.forEach(([g,t])=>{const arr=list.filter(j=>posGroup(j.pos1)===g);if(!arr.length)return;
     h+=`<section class="sec"><div class="sec-h"><h3>${t}</h3><span class="hint">${arr.length}</span></div><div class="list">${arr.map(j=>{const s=pStats(j.id,ms);return `<a class="li" href="#jugador-${j.id}" style="text-decoration:none">${avatar(j)}<div class="meta"><span class="nm">${j.dorsal?`<span class="ab">${esc(j.dorsal)}</span> · `:""}${esc(j.nombre)}</span><span class="sub"><span class="ab">${esc(POS_AB[j.pos1]||j.pos1||"–")}</span> · ${s.pj} PJ · ${s.g} G · ${s.a} A ${dispChip(j)}</span></div><div class="end"><span class="big">${s.min}'</span><span class="sub">${s.nota!=null?"nota "+fmt1(s.nota):""}</span></div></a>`}).join("")}</div></section>`});
   if(!list.length)h+=`<section class="sec"><p class="empty">Ningún jugador coincide con “${esc(S.q)}”.</p></section>`;
@@ -1435,16 +1435,17 @@ function ventana() {
   if (I.todos) {
     const n = activosInf().length;
     el.innerHTML = `<div class="box" role="dialog" aria-label="Informe de todos los jugadores"><div class="sec-h"><h2>Informe de todos</h2><button class="btn sm" data-act="inf-close" ${I.busy ? "disabled" : ""}>Cerrar</button></div>
-    <p style="margin:0"><b>${n} jugadores activos</b> · un PDF por jugador dentro de un ZIP</p>
-    ${I.blob ? `<div class="banner ok">Listo: ${esc(I.name)} con ${I.cuantos} ${I.cuantos === 1 ? "informe" : "informes"}.</div>${I.fallos && I.fallos.length ? `<div class="banner warn">No se pudo generar: ${esc(I.fallos.join(", "))}.</div>` : ""}
-      <div class="fgrid">${navigator.canShare ? '<button class="btn pri" data-act="inf-share">Compartir</button>' : ""}<button class="btn ${navigator.canShare ? "" : "pri"}" data-act="inf-dl" ${navigator.canShare ? "" : 'style="grid-column:1/-1"'}>Descargar ZIP</button></div>
-      <button class="linkbtn" data-act="inf-again">Generar con otro periodo</button>` : `
+    <p style="margin:0"><b>${n} jugadores activos</b></p>
+    ${I.blob ? `<div class="banner ok">Listo: ${esc(I.name)} con ${I.cuantos} ${I.cuantos === 1 ? "informe" : "informes"}${I.paginas ? ` (${I.paginas} páginas)` : ""}.</div>${I.fallos && I.fallos.length ? `<div class="banner warn">No se pudo generar: ${esc(I.fallos.join(", "))}.</div>` : ""}
+      <div class="fgrid">${navigator.canShare ? '<button class="btn pri" data-act="inf-share">Compartir</button>' : ""}<button class="btn ${navigator.canShare ? "" : "pri"}" data-act="inf-dl" ${navigator.canShare ? "" : 'style="grid-column:1/-1"'}>Descargar ${I.formato === "pdf" ? "PDF" : "ZIP"}</button></div>
+      <button class="linkbtn" data-act="inf-again">Generar con otro periodo o formato</button>` : `
+    <div class="chips" role="group" aria-label="Formato">${[["zip", "ZIP · un PDF por jugador"], ["pdf", "Un solo PDF"]].map(f => `<button class="fchip" aria-pressed="${(I.formato || "zip") === f[0]}" data-act="inf-fmt" data-v="${f[0]}" ${I.busy ? "disabled" : ""}>${f[1]}</button>`).join("")}</div>
     <div class="chips" role="group" aria-label="Periodo">${PERIODOS.map(p => `<button class="fchip" aria-pressed="${I.per === p[0]}" data-act="inf-per" data-v="${p[0]}" ${I.busy ? "disabled" : ""}>${p[1]}</button>`).join("")}</div>
     ${I.per === "fechas" ? `<div class="fgrid"><label class="f">Desde<input type="date" id="inf-desde" value="${esc(I.desde || "")}"></label><label class="f">Hasta<input type="date" id="inf-hasta" value="${esc(I.hasta || "")}"></label></div>` : ""}
     <p class="hint">Mismo contenido que el informe individual, de: <b>${esc(rango(I).txt)}</b>. Sin comparaciones con el equipo. Puede tardar unos minutos: deja la pantalla encendida y esta ventana abierta.</p>
     ${I.err ? `<div class="banner err">${esc(I.err)}</div>` : ""}
     ${I.fallos && I.fallos.length ? `<div class="banner warn">No se pudo generar: ${esc(I.fallos.join(", "))}.</div>` : ""}
-    ${I.busy ? `<div class="banner ok" role="status">${esc(I.busy)}</div><button class="btn wide" data-act="inf-cancel">Cancelar</button>` : `<button class="btn pri wide" data-act="inf-gen-todos">Generar ZIP con ${n} informes</button>`}`}</div>`;
+    ${I.busy ? `<div class="banner ok" role="status">${esc(I.busy)}</div><button class="btn wide" data-act="inf-cancel">Cancelar</button>` : `<button class="btn pri wide" data-act="inf-gen-todos">${I.formato === "pdf" ? `Generar un PDF con ${n} informes` : `Generar ZIP con ${n} informes`}</button>`}`}</div>`;
     return;
   }
   el.innerHTML = `<div class="box" role="dialog" aria-label="Informe PDF"><div class="sec-h"><h2>Informe PDF</h2><button class="btn sm" data-act="inf-close">Cerrar</button></div>
@@ -1459,18 +1460,20 @@ function ventana() {
     <button class="btn pri wide" data-act="inf-gen" ${I.busy ? "disabled" : ""}>${I.busy ? esc(I.busy) : "Generar PDF"}</button>`}</div>`;
 }
 /** Dibuja y devuelve el PDF de un jugador. `avance(i, n)` informa de la página que se está generando. */
-async function crearPdf(j, R, avance) {
+async function crearPdf(j, R, avance, dest) {
   let host = null;
   try {
     const r = await paginas(j, R); host = r.host;
-    const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
+    const pdf = dest || new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
+    const desde = pdf.__usado ? pdf.getNumberOfPages() + 1 : 1;
     for (let i = 0; i < r.pages.length; i++) {
       if (avance) avance(i + 1, r.pages.length);
       const cv = await window.html2canvas(r.pages[i], { scale: 2, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0, windowWidth: 794 });
-      if (i) pdf.addPage();
+      if (pdf.__usado) pdf.addPage();
       pdf.addImage(cv.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, 210, 297);
+      pdf.__usado = true;
     }
-    return { pdf, paginas: r.pages.length };
+    return { pdf, paginas: r.pages.length, desde };
   } finally { if (host) host.remove(); }
 }
 async function generar() {
@@ -1493,25 +1496,31 @@ async function generarTodos() {
   const lista = activosInf(); if (!lista.length) { I.err = "No hay jugadores activos."; ventana(); return; }
   I.err = null; I.fallos = []; I.cancel = false; I.busy = "Preparando…"; ventana();
   try {
-    await Promise.all([lib("h2c"), lib("pdf"), lib("zip")]);
-    const R = rango(I), zip = new window.JSZip(); let ok = 0;
+    await Promise.all([lib("h2c"), lib("pdf"), I.formato === "pdf" ? null : lib("zip")]);
+    const unico = I.formato === "pdf";
+    const R = rango(I), zip = unico ? null : new window.JSZip(), todo = unico ? new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true }) : null; let ok = 0;
     for (let k = 0; k < lista.length; k++) {
       if (I.cancel) break;
       const j = lista[k];
       I.busy = `Jugador ${k + 1} de ${lista.length}: ${shortName(j.nombre)}…`; ventana();
-      try { const r = await crearPdf(j, R); zip.file(archivo(j), r.pdf.output("arraybuffer")); ok++; }
+      try {
+        if (unico) { const r = await crearPdf(j, R, null, todo); try { todo.outline.add(null, shortName(j.nombre), { pageNumber: r.desde }); } catch (x) {} }
+        else { const r = await crearPdf(j, R); zip.file(archivo(j), r.pdf.output("arraybuffer")); }
+        ok++;
+      }
       catch (e) { if (e && e.code === "sin_libreria") throw e; I.fallos.push(shortName(j.nombre)); }
       await new Promise(res => setTimeout(res, 30));   // deja respirar a la pantalla
     }
     if (I.cancel) { I.busy = null; I.err = "Generación cancelada."; return; }
     if (!ok) throw new Error("no se pudo generar ningún informe");
-    I.busy = "Armando el ZIP…"; ventana();
-    I.blob = await zip.generateAsync({ type: "blob", mimeType: "application/zip", compression: "STORE" });
-    I.name = `Informes_${(CLUB.cat || "Jugadores").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_")}_${todayISO()}.zip`;
+    I.busy = unico ? "Armando el PDF…" : "Armando el ZIP…"; ventana();
+    I.blob = unico ? todo.output("blob") : await zip.generateAsync({ type: "blob", mimeType: "application/zip", compression: "STORE" });
+    I.name = `Informes_${(CLUB.cat || "Jugadores").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_")}_${todayISO()}.${unico ? "pdf" : "zip"}`;
+    I.paginas = unico ? todo.getNumberOfPages() : null;
     I.cuantos = ok; I.busy = null;
   } catch (e) {
     I.busy = null;
-    I.err = e && e.code === "sin_libreria" ? "Se necesita señal la primera vez para preparar el generador. Conéctate e intenta de nuevo." : "No se pudo generar el ZIP: " + ((e && e.message) || "error");
+    I.err = e && e.code === "sin_libreria" ? "Se necesita señal la primera vez para preparar el generador. Conéctate e intenta de nuevo." : "No se pudo generar el archivo: " + ((e && e.message) || "error");
   } finally { ventana(); }
 }
 window.__informe = { abrir: id => { I = { id, per: "temp", desde: "", hasta: "" }; ventana(); }, abrirTodos: () => { I = { todos: true, per: "temp", desde: "", hasta: "" }; ventana(); }, estado: () => I };
@@ -1522,6 +1531,7 @@ document.addEventListener("click", async ev => {
   if (a === "inf-todos") { window.__informe.abrirTodos(); return; }
   if (!I) return;
   if (a === "inf-close") { if (I.busy) return; I = null; ventana(); }
+  else if (a === "inf-fmt") { I.formato = t.dataset.v; ventana(); }
   else if (a === "inf-gen-todos") { if (!I.busy) generarTodos(); }
   else if (a === "inf-cancel") { I.cancel = true; I.busy = "Cancelando…"; ventana(); }
   else if (a === "inf-per") { I.per = t.dataset.v; I.err = null; ventana(); }
