@@ -738,7 +738,7 @@ function __v426Clic(t){
 
 /* ---------- v4.27 · Colección de mascotas (puente v38) ---------- */
 const MASC_URL="masc/"; // imágenes dentro de la app (512 px, webp); el service worker las guarda al verlas
-// [id, nombre, hito (solo lo ve el dueño), imagen]. Sin imagen: «Muy pronto».
+// [id, nombre, hito (solo lo ve el dueño), imagen]. Sin imagen: «Muy pronto» (desde 4.27.7 todos tienen imagen).
 const MASC_CAT=[
   ["jaguar","Jaguar","Tu primer personaje: todos empiezan con él.","jaguar"],
   ["guartinaja","Guartinaja","Completa todo tu perfil: apodo, algo sobre ti, tus gustos y la portada, aprobados por el profe.","guartinaja"],
@@ -749,14 +749,14 @@ const MASC_CAT=[
   ["perezoso","Perezoso","Juega la trivia 8 semanas (aunque falles).","perezoso"],
   ["babilla","Babilla","Haz 5 de 5 en la trivia 3 semanas.","babilla"],
   ["armadillo","Armadillo","Mejora tu propia marca en un test físico.","armadillo"],
-  ["venado","Venado","Llega al nivel Excelente en un test físico.",null],
+  ["venado","Venado","Llega al nivel Excelente en un test físico.","venado"],
   ["iguana","Iguana","En un partido: 3 goles, 3 asistencias o atajar un penal.","iguana"],
-  ["aguila","Águila pescadora","En la temporada: 20 goles, 15 asistencias, 3 penales atajados o 10 partidos completos sin recibir gol.",null],
-  ["oso","Oso hormiguero","Asiste a 100 entrenamientos.",null],
+  ["aguila","Águila pescadora","En la temporada: 20 goles, 15 asistencias, 3 penales atajados o 10 partidos completos sin recibir gol.","aguila"],
+  ["oso","Oso hormiguero","Asiste a 100 entrenamientos.","oso"],
   ["titi","Tití cabeciblanco","30 días seguidos sin faltar a un entrenamiento. Si faltas con excusa o por lesión, tu racha se pausa: no se pierde, pero esos días no suman.","titi"],
-  ["puercoespin","Puercoespín","Juega 15 partidos sin recibir gol.",null],
-  ["ocelote","Ocelote","Sé el MVP 4 veces.",null],
-  ["garza","Garza blanca","Juega 10 partidos sin tarjetas.",null],
+  ["puercoespin","Puercoespín","Juega 15 partidos sin recibir gol.","puercoespin"],
+  ["ocelote","Ocelote","Sé el MVP 4 veces.","ocelote"],
+  ["garza","Garza blanca","Juega 10 partidos sin tarjetas.","garza"],
   ["manati","Manatí","El legendario: desbloquea 12 de los 16 animales.","manati"]
 ];
 const MASC_LA={guartinaja:1,hicotea:1,guacamaya:1,babilla:1,iguana:1,garza:1};
