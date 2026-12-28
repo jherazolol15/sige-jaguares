@@ -172,11 +172,17 @@ function parseAll(r){
 }
 
 /* ============ Cálculos ============ */
-function comps(){return [...new Set(S.partidos.map(p=>p.comp).filter(Boolean))]}
-function catNorm(v){const m=/(20\d\d)/.exec(String(v||""));return m&&(m[1]==="2010"||m[1]==="2011")?m[1]:"2011"}
-function cats(){return [...new Set(S.partidos.map(p=>p.cat))].sort().reverse()}
+function temps(){const y=new Set();S.partidos.forEach(p=>{if(p.fecha)y.add(p.fecha.getFullYear())});S.sesiones.forEach(s=>{if(s.fecha)y.add(s.fecha.getFullYear())});return [...y].sort((a,b)=>b-a).map(String)}
+function anioSel(){const t=temps();return S.anio==="Todas"&&t.length>1?"Todas":t.includes(S.anio)?S.anio:t[0]||"Todas"}
+function enAnio(f){const a=anioSel();return a==="Todas"||!f||String(f.getFullYear())===a}
+function anioTxt(){const a=anioSel();return a==="Todas"?"todas las temporadas":"la temporada "+a}
+function tempChips(){const t=temps();if(t.length<2)return "";const a=anioSel();return `<div class="chips" role="group" aria-label="Temporada">${[...t,"Todas"].map(c=>`<button class="fchip" data-anio="${c}" aria-pressed="${a===c}">${c==="Todas"?"Todas las temporadas":"Temporada "+c}</button>`).join("")}</div>`}
+function partT(){return S.partidos.filter(p=>enAnio(p.fecha))}
+function comps(){return [...new Set(partT().map(p=>p.comp).filter(Boolean))]}
+function catNorm(v){if(/sub\W*17/i.test(String(v||"")))return "Sub-17";const m=/(20\d\d)/.exec(String(v||""));return m&&(m[1]==="2010"||m[1]==="2011")?m[1]:"2011"}
+function cats(){return [...new Set(partT().map(p=>p.cat))].sort().reverse()}
 function catChips(){const cs=cats();if(cs.length<2&&(!S.cat||S.cat==="Todas"))return "";return `<div class="chips" role="group" aria-label="Categoría del torneo">${["Todas",...cs].map(c=>`<button class="fchip" data-cat="${esc(c)}" aria-pressed="${(S.cat||"Todas")===c}">${c==="Todas"?"Todas las categorías":"Cat. "+esc(c)}</button>`).join("")}</div>`}
-function fMatches(){return S.partidos.filter(p=>(S.comp==="Todas"||p.comp===S.comp)&&(!S.cat||S.cat==="Todas"||p.cat===S.cat))}
+function fMatches(){if(S.partidos.length){if(S.comp!=="Todas"&&!comps().includes(S.comp))S.comp="Todas";if(S.cat&&S.cat!=="Todas"&&!cats().includes(S.cat))S.cat="Todas"}return partT().filter(p=>(S.comp==="Todas"||p.comp===S.comp)&&(!S.cat||S.cat==="Todas"||p.cat===S.cat))}
 function grupos(){return [...new Set(S.jug.map(j=>j.grupo).filter(Boolean))]}
 function fJug(){return S.jug.filter(j=>!j.retirado&&(S.grupo==="Todos"||j.grupo===S.grupo))}
 function jById(id){return S.jug.find(j=>j.id===id)}
@@ -195,6 +201,7 @@ function activeInjury(jid){return S.lesiones.find(l=>l.jid===jid&&!l.altaReal&&!
 function activeSanction(jid){return S.sanciones.find(s=>s.jid===jid&&/activa|pendiente/i.test(s.estado))}
 function dispChip(j){const d=j.disp||"";if(/Lesion/i.test(d))return '<span class="chip les">Lesionado</span>';if(/Suspend/i.test(d))return '<span class="chip sus">Suspendido</span>';if(j.retirado)return '<span class="chip ina">'+(j.promovido?"Promovido":"Retirado")+'</span>';if(/Inactiv/i.test(d)||/Inactiv/i.test(j.estado))return '<span class="chip ina">Inactivo</span>';return ""}
 function sessionsOf(jid){return S.sesiones.filter(s=>s.jid===jid).sort((a,b)=>a.fecha-b.fecha)}
+function sesT(jid){return sessionsOf(jid).filter(s=>enAnio(s.fecha))}
 function asisPct(rows){const c=rows.filter(s=>s.asis==="Presente"||s.asis==="Ausente");return c.length?c.filter(s=>s.asis==="Presente").length/c.length:null}
 function goalEvents(){return S.eventos.filter(e=>/^gol/i.test(e.tipo))}
 
@@ -255,7 +262,7 @@ function renderTabs(cur){
   v418Centrar(document.getElementById("tabs"),"[aria-current]");
 }
 function v418Centrar(c,sel){const on=c&&c.querySelector(sel);if(on&&c.scrollWidth>c.clientWidth)c.scrollLeft=Math.max(0,on.offsetLeft-(c.clientWidth-on.offsetWidth)/2)}
-function compChips(){const cs=comps();const cc=catChips();if(cs.length<2)return cc;return cc+`<div class="chips" role="group" aria-label="Competición">${["Todas",...cs].map(c=>`<button class="fchip" data-comp="${esc(c)}" aria-pressed="${S.comp===c}">${esc(c)}</button>`).join("")}</div>`}
+function compChips(){fMatches();const cs=comps();const cc=tempChips()+catChips();if(cs.length<2)return cc;return cc+`<div class="chips" role="group" aria-label="Competición">${["Todas",...cs].map(c=>`<button class="fchip" data-comp="${esc(c)}" aria-pressed="${S.comp===c}">${esc(c)}</button>`).join("")}</div>`}
 function groupChips(){const gs=grupos();if(gs.length<2)return "";return `<div class="chips" role="group" aria-label="Grupo">${["Todos",...gs].map(c=>`<button class="fchip" data-grupo="${esc(c)}" aria-pressed="${S.grupo===c}">${c==="Todos"?"Todos los grupos":"Grupo "+esc(c)}</button>`).join("")}</div>`}
 
 function render(){
@@ -299,7 +306,7 @@ function render(){
 function vInicio(){
   const ms=fMatches(),rc=record(ms),last5=ms.slice(-5);
   let h=clubHero()+compChips();
-  if(!ms.length)return h+`<section class="sec"><p class="empty">Aún no hay partidos en ${esc(S.comp)}. Se registran desde Partido en vivo.</p></section>`;
+  if(!ms.length){h+=`<section class="sec"><p class="empty">Aún no hay partidos en ${S.partidos.length?anioTxt():esc(S.comp)}. Se registran desde Partido en vivo.</p></section>`;if(!S.partidos.length)return h}
   // Récord
   h+=`<div class="cols"><section class="sec"><div class="sec-h"><h3>Récord</h3><span class="hint">${esc(S.comp==="Todas"?"Todas las competiciones":S.comp)}</span></div>
    <div class="record"><div class="pts num">${rc.pts}<small>Puntos</small></div>
@@ -320,7 +327,7 @@ function vInicio(){
    ${sus.map(j=>{const s=activeSanction(j.id);return `<a class="li" href="#bajas" style="text-decoration:none">${avatar(j,"sm")}<div class="meta"><span class="nm">${esc(j.nombre)}</span><span class="sub">${s?esc(s.motivo+(s.fechas!=null?" · "+(s.cumplidas||0)+" de "+s.fechas+" fechas":s.estado?" · "+s.estado:"")):"Suspendido"}</span></div><span class="chip sus">Sanción</span></a>`}).join("")}
    ${!les.length&&!sus.length?'<p class="empty">Toda la plantilla activa está disponible.</p>':""}</div><a class="btn sm" href="#bajas" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Dar de alta o cerrar sanciones</a></section>`;
   // Alertas y líderes
-  const al=S.jug.map(j=>({j,a:(S.panel[j.id]||{}).alertas})).filter(x=>x.a);
+  const al=S.jug.map(j=>({j,a:alertasDe(j)})).filter(x=>x.a);
   const tops=["g","a","min"].map(k=>{const arr=fJug().map(j=>({j,s:pStats(j.id,ms)})).filter(x=>x.s[k]>0).sort((a,b)=>b.s[k]-a.s[k]).slice(0,3);return {k,arr}});
   const tl={g:"Goleadores",a:"Asistidores",min:"Minutos"};
   h+=`<section class="sec"><h3>Líderes</h3>${tops.map(t=>`<div><span class="hint">${tl[t.k]}</span><div class="list" style="margin-top:4px">${t.arr.length?t.arr.map(x=>`<a class="li" href="#jugador-${x.j.id}" style="text-decoration:none;min-height:46px">${avatar(x.j,"sm")}<div class="meta"><span class="nm">${esc(shortName(x.j.nombre))}</span></div><span class="big">${x.s[t.k]}${t.k==="min"?"'":""}</span></a>`).join(""):'<p class="empty">Sin registros.</p>'}</div></div>`).join("")}
@@ -335,7 +342,7 @@ function vInicio(){
 /* ============ Partidos ============ */
 function vPartidos(){
   const ms=fMatches();let h=`<h2>Partidos</h2>${window.vCalendario?window.vCalendario():""}${compChips()}`;
-  if(!ms.length)return h+`<section class="sec"><p class="empty">Aún no hay partidos en ${esc(S.comp)}.</p></section>`;
+  if(!ms.length)return h+`<section class="sec"><p class="empty">Aún no hay partidos en ${S.partidos.length?anioTxt():esc(S.comp)}.</p></section>`;
   let acc=0;const pts=ms.map(m=>{acc+=m.pts;return {x:dShort(m.fecha),y:acc,c:m.res==="G"?"var(--ok)":m.res==="E"?"var(--warn)":"var(--danger)"}});
   h+=`<section class="sec"><div class="sec-h"><h3>Puntos acumulados</h3><span class="hint">Línea punteada: ritmo perfecto (3 por partido)</span></div>${lineChart(pts,{max:ms.length*3,ideal:[3,ms.length*3],aria:"Puntos acumulados por partido"})}</section>`;
   // Splits
@@ -413,7 +420,7 @@ function vJugador(id){
   const avg=k=>team.length?team.reduce((a,b)=>a+(b[k]||0),0)/team.length:null;
   const notas=team.filter(x=>x.nota!=null);const tNota=notas.length?notas.reduce((a,b)=>a+b.nota,0)/notas.length:null;
   const tMinPJ=team.length?team.reduce((a,b)=>a+b.min/b.pj,0)/team.length:null;
-  const les=S.lesiones.filter(l=>l.jid===id),san=S.sanciones.filter(x=>x.jid===id),ses=sessionsOf(id);
+  const les=S.lesiones.filter(l=>l.jid===id),san=S.sanciones.filter(x=>x.jid===id),ses=sesT(id);
   let h=`<button class="back" data-go="#jugadores">‹ Jugadores</button>
   <section class="sec"><div class="hero">${avatar(j,"xl")}<div class="meta"><h2>${esc(j.nombre)}</h2>
    <span class="hint"><span class="ab">${j.dorsal?"#"+esc(j.dorsal)+" · ":""}${esc(POS_AB[j.pos1]||"")}</span> ${esc(j.pos1)}${j.pos2?" · alt. "+esc(j.pos2):""}</span>
@@ -421,7 +428,7 @@ function vJugador(id){
    <div class="facts"><div class="fact"><span>Edad</span><b>${esc(j.edad||"–")}</b></div><div class="fact"><span>Nacido en</span><b>${esc(j.trim||"–")}</b></div><div class="fact"><span>Pierna</span><b>${esc(j.pierna||"–")}</b></div>
    <div class="fact"><span>Estatura</span><b>${j.est?esc(j.est)+" cm":"–"}</b></div><div class="fact"><span>Peso</span><b>${j.peso?esc(j.peso)+" kg":"–"}</b></div><div class="fact"><span>IMC</span><b>${esc(j.imc||"–")}</b></div></div>
    ${j.obs?`<p class="hint">${esc(j.obs)}</p>`:""}</section>`;
-  h+=`<button class="btn pri wide" data-act="inf-open" data-id="${esc(id)}">Informe PDF del jugador</button>${compChips()}<section class="sec"><div class="sec-h"><h3>Temporada</h3><span class="hint">${esc(S.comp==="Todas"?"Todas las competiciones":S.comp)}</span></div>
+  h+=`<button class="btn pri wide" data-act="inf-open" data-id="${esc(id)}">Informe PDF del jugador</button>${compChips()}<section class="sec"><div class="sec-h"><h3>${temps().length<2?"Temporada":anioSel()==="Todas"?"Todas las temporadas":"Temporada "+anioSel()}</h3><span class="hint">${esc(S.comp==="Todas"?"Todas las competiciones":S.comp)}</span></div>
    <div class="kpis"><div class="kpi"><b>${s.pj}</b><span>PJ de ${ms.length}</span></div><div class="kpi"><b>${s.tit}</b><span>Titular</span></div><div class="kpi"><b>${s.min}'</b><span>Minutos</span></div><div class="kpi"><b>${fmt1(s.nota)}</b><span>Nota media</span></div>
    ${isGK(j)?(k=>`<div class="kpi"><b>${k.inv}</b><span>Vallas invictas</span></div><div class="kpi"><b>${k.gr}</b><span>Goles recibidos</span></div><div class="kpi"><b>${k.pa}</b><span>Penales atajados</span></div>`)(gkStats(id,ms)):`<div class="kpi"><b>${s.g}</b><span>Goles</span></div><div class="kpi"><b>${s.a}</b><span>Asist.</span></div>`}<div class="kpi"><b>${s.mvp}</b><span>MVP</span></div><div class="kpi"><b>${s.am}/${s.ro}</b><span>TA / TR</span></div></div></section>`;
   h+=perfilCard(j);
@@ -442,7 +449,7 @@ function vJugador(id){
   h+=(window.gestionCard?window.gestionCard(j):"");
   return h;
 }
-function avgAsis(){const v=S.jug.map(j=>asisPct(sessionsOf(j.id))).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length*100:null}
+function avgAsis(){const v=S.jug.map(j=>asisPct(sesT(j.id))).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length*100:null}
 function cmpRow(t,v,avg,max,u){
   if(v==null&&avg==null)return `<div class="cmp"><span>${t}</span><b class="hint">sin datos</b></div>`;
   const w=v==null?0:Math.min(100,v/max*100),a=avg==null?null:Math.min(100,avg/max*100);
@@ -558,9 +565,9 @@ function vBajas(){
   const t0=today0();
   const les=[...S.lesiones].sort((a,b)=>(b.fecha||0)-(a.fecha||0)),san=[...S.sanciones].sort((a,b)=>(b.fecha||0)-(a.fecha||0));
   const act=les.filter(l=>!l.altaReal),sact=san.filter(x=>/activa|pendiente/i.test(x.estado));
-  const dias=les.reduce((a,l)=>a+(l.dias||0),0);
-  let h=`${subnav(SUBJ,"bajas")}<h2>Lesiones y sanciones</h2>
-  <section class="sec"><div class="kpis"><div class="kpi"><b style="color:var(--danger)">${act.length}</b><span>Lesiones activas</span></div><div class="kpi"><b>${les.length}</b><span>Lesiones en la temporada</span></div><div class="kpi"><b>${dias}</b><span>Días de baja</span></div><div class="kpi"><b style="color:var(--warn)">${sact.length}</b><span>Sanciones vigentes</span></div></div>
+  const lesT=les.filter(l=>enAnio(l.fecha)),dias=lesT.reduce((a,l)=>a+(l.dias||0),0);
+  let h=`${subnav(SUBJ,"bajas")}<h2>Lesiones y sanciones</h2>${tempChips()}
+  <section class="sec"><div class="kpis"><div class="kpi"><b style="color:var(--danger)">${act.length}</b><span>Lesiones activas</span></div><div class="kpi"><b>${lesT.length}</b><span>Lesiones en ${anioTxt()}</span></div><div class="kpi"><b>${dias}</b><span>Días de baja</span></div><div class="kpi"><b style="color:var(--warn)">${sact.length}</b><span>Sanciones vigentes</span></div></div>
   <div class="row"><a class="btn sm" href="#reg-lesion" style="text-decoration:none;display:inline-flex;align-items:center">Registrar lesión</a><a class="btn sm" href="#reg-sancion" style="text-decoration:none;display:inline-flex;align-items:center">Registrar sanción</a></div></section>`;
   // Activas
   h+=`<div class="cols"><section class="sec"><h3>Lesiones activas</h3>${act.length?`<div class="list">${act.map(l=>{const j=jById(l.jid);const k=l.jid+"|"+dKey(l.fecha);
@@ -822,7 +829,14 @@ function loadsOf(jid){const out=[];
 function weekly(list,n){const t=monday(today0()),weeks=[],idx={};for(let i=n-1;i>=0;i--){const d=new Date(t);d.setDate(d.getDate()-7*i);const w={k:dKey(d),d,sum:0,ids:new Set()};weeks.push(w);idx[w.k]=w}
   list.forEach(l=>{const w=idx[dKey(monday(l.f))];if(w){w.sum+=l.c;w.ids.add(l.jid)}});return weeks}
 function lastBien(jid,days){const lim=today0();lim.setDate(lim.getDate()-(days||14));const a=S.bien.filter(b=>b.jid===jid&&b.f>=lim).sort((x,y)=>x.f-y.f);return a[a.length-1]||null}
-function semaforo(j){const p=S.panel[j.id]||{};const acwr=numDec(p.acwr),bien=numDec(p.bien);const hi=S.config.acwrHi||1.5,lo=S.config.acwrLo||0.8,bb=S.config.bienBajo||60;
+function regreso(){const hoy=today0(),ds=[...new Set([...S.sesiones.map(s=>+s.fecha),...S.partidos.map(p=>+(p.fecha||0))].filter(t=>t&&t<=+hoy))].sort((a,b)=>a-b);
+  for(let i=ds.length-1;i>0;i--)if(Math.round((ds[i]-ds[i-1])/864e5)>=14){const d=new Date(ds[i]),n=Math.round((hoy-d)/864e5)+1;return n<28?{desde:d,dias:n}:null}return null}
+/* Alertas de la hoja Panel, sin las que salen de una ventana de 28 días aún vacía ni la asistencia de otra temporada */
+function alertasDe(j){const L=String((S.panel[j.id]||{}).alertas||"").split(".").map(x=>x.trim()).filter(Boolean);const rg=regreso(),t=temps();
+  let o=rg?L.filter(x=>!/^(Carga alta|Carga baja|Pocos minutos)$/i.test(x)):L;
+  if(t.length>1){o=o.filter(x=>!/^Asistencia baja$/i.test(x));const c=S.sesiones.filter(s=>s.jid===j.id&&String(s.fecha.getFullYear())===t[0]&&/^(Presente|Ausente)$/.test(s.asis));if(c.length>=4&&asisPct(c)<(S.config.asisMin||75)/100)o.push("Asistencia baja")}
+  return o.length?o.join(". ")+".":""}
+function semaforo(j){const p=S.panel[j.id]||{};const rg=regreso();const acwr=rg?null:numDec(p.acwr),bien=numDec(p.bien);const hi=S.config.acwrHi||1.5,lo=S.config.acwrLo||0.8,bb=S.config.bienBajo||60;
   const lb=lastBien(j.id);const reasons=[];let lvl=0;
   if(acwr!=null){if(acwr>hi){lvl=2;reasons.push("ACWR alto")}else if(acwr<lo){lvl=1;reasons.push("ACWR bajo")}}
   if(lb&&lb.alertas)lb.alertas.split(".").map(x=>x.trim()).filter(Boolean).forEach(a=>{reasons.push(a);lvl=Math.max(lvl,/leve/i.test(a)?1:/bajo|Caída|Molestia/i.test(a)?2:1)});
@@ -852,7 +866,7 @@ function vCarga(){
   const resp=new Set(S.bien.filter(b=>b.sem&&dKey(b.sem)===dKey(wk)).map(b=>b.jid));
   const sem=act.map(j=>({j,s:semaforo(j)}));const red=sem.filter(x=>x.s.lvl===2),yel=sem.filter(x=>x.s.lvl===1);
   h+=`<section class="sec"><div class="kpis"><div class="kpi"><b style="color:var(--danger)">${red.length}</b><span>En rojo</span></div><div class="kpi"><b style="color:var(--warn)">${yel.length}</b><span>En amarillo</span></div><div class="kpi"><b>${resp.size}/${act.length}</b><span>Respondieron esta semana</span></div></div>
-   <p class="hint">Rojo: ACWR sobre ${fmtA(S.config.acwrHi||1.5)}, bienestar bajo ${S.config.bienBajo||60}, caída fuerte o molestia moderada o fuerte repetida. Amarillo: ACWR bajo ${fmtA(S.config.acwrLo||0.8)}, molestia leve repetida, duerme poco o estrés alto. El ACWR aparece cuando el jugador completa 28 días de sesiones; mientras está «en calibración» no cuenta para el semáforo. Los umbrales salen de Config.</p></section>`;
+   <p class="hint">Rojo: ACWR sobre ${fmtA(S.config.acwrHi||1.5)}, bienestar bajo ${S.config.bienBajo||60}, caída fuerte o molestia moderada o fuerte repetida. Amarillo: ACWR bajo ${fmtA(S.config.acwrLo||0.8)}, molestia leve repetida, duerme poco o estrés alto. El ACWR aparece cuando el jugador completa 28 días de sesiones; tras un receso de 14 días o más, el conteo vuelve a empezar. Mientras está «en calibración» no cuenta para el semáforo.${(rg=>rg?` <b>El equipo volvió el ${esc(dLong(rg.desde))}: día ${rg.dias} de 28.</b>`:"")(regreso())} Los umbrales salen de Config.</p></section>`;
   const W=weekly(loadsOf(null).filter(l=>act.some(j=>j.id===l.jid)),8);const anyL=W.some(w=>w.sum>0);
   h+=`<div class="cols"><section class="sec"><div class="sec-h"><h3>Carga media semanal</h3><span class="hint">sRPE por jugador</span></div>${anyL?colBars(W.map(w=>{const v=w.ids.size?Math.round(w.sum/w.ids.size):0;return {x:dShort(w.d),v,t:v||"",c:dKey(w.d)===dKey(wk)?"var(--serie-2)":"var(--serie-1)"}}),{aria:"Carga media semanal por jugador",h:170})+'<p class="hint">Sesiones y partidos. La barra ámbar es la semana en curso.</p>':pendingBox("Pendiente","Aparece cuando registras sesiones con duración y RPE, o partidos con RPE.")}</section>`;
   const lim=today0();lim.setDate(lim.getDate()-14);
@@ -872,10 +886,11 @@ function vAsistencia(){
   let h=`${subnav(SUBS,"asistencia")}<h2>Asistencia</h2>${groupChips()}`;
   if(!S.sesiones.length)return h+`<section class="sec">${pendingBox("Pendiente","Aún no hay sesiones registradas.",btnLink("#registrar","Registrar asistencia",true))}</section>`;
   const rng=S.asisRng||"4s";
-  h+=`<div class="chips">${[["4s","Últimas 4 semanas"],["todo","Toda la temporada"]].map(([k,t])=>`<button class="fchip" data-act="t3-rng" data-v="${k}" aria-pressed="${rng===k}">${t}</button>`).join("")}</div>`;
+  h+=`<div class="chips">${[["4s","Últimas 4 semanas"],["todo",temps().length<2||anioSel()!=="Todas"?"Toda la temporada":"Todas las temporadas"]].map(([k,t])=>`<button class="fchip" data-act="t3-rng" data-v="${k}" aria-pressed="${rng===k}">${t}</button>`).join("")}</div>`;
+  if(rng==="todo")h+=tempChips();
   const lim=today0();lim.setDate(lim.getDate()-28);
   const act=activePl(),ids=new Set(act.map(j=>j.id));
-  const ses=S.sesiones.filter(s=>(rng==="todo"||s.fecha>=lim)&&ids.has(s.jid));
+  const ses=S.sesiones.filter(s=>(rng==="todo"?enAnio(s.fecha):s.fecha>=lim)&&ids.has(s.jid));
   if(!ses.length)return h+`<section class="sec"><p class="empty">No hay sesiones en este periodo.</p></section>`;
   const cols={};ses.forEach(s=>{const k=dKey(s.fecha)+"|"+s.tipo;cols[k]=cols[k]||{f:s.fecha,t:s.tipo,rows:{}};cols[k].rows[s.jid]=s.asis});
   const C=Object.values(cols).sort((a,b)=>a.f-b.f||a.t.localeCompare(b.t));
@@ -1161,7 +1176,8 @@ function clubInfo(){
 
 /* ============ Eventos ============ */
 document.addEventListener("click",ev=>{
-  const t=ev.target.closest("[data-cat],[data-comp],[data-grupo],[data-go],[data-act]");if(!t)return;
+  const t=ev.target.closest("[data-anio],[data-cat],[data-comp],[data-grupo],[data-go],[data-act]");if(!t)return;
+  if(t.dataset.anio){S.anio=t.dataset.anio;render();return}
   if(t.dataset.cat){S.cat=t.dataset.cat;LS.set("cat",S.cat);render();return}
   if(t.dataset.comp){S.comp=t.dataset.comp;LS.set("comp",S.comp);render();return}
   if(t.dataset.grupo){S.grupo=t.dataset.grupo;LS.set("grupo",S.grupo);render();return}
@@ -1310,8 +1326,13 @@ function lib(k) {
 
 /* ---------- Periodo ---------- */
 const PERIODOS = [["temp", "Toda la temporada"], ["30", "Últimos 30 días"], ["90", "Últimos 90 días"], ["fechas", "Elegir fechas"]];
+// v4.30 · Con más de una temporada con datos se elige cuál; con una sola queda «Toda la temporada», como siempre
+const periodos = () => { const t = temps(); return t.length < 2 ? PERIODOS : [...t.map(y => ["t" + y, "Temporada " + y]), ["todo", "Todas las temporadas"], ...PERIODOS.slice(1)]; };
+const perDef = () => temps().length < 2 ? "temp" : anioSel() === "Todas" ? "todo" : "t" + anioSel();
 function rango(I) {
-  const hoy = today0();
+  const hoy = today0(), mt = /^t(\d{4})$/.exec(I.per || "");
+  if (mt) return { desde: new Date(+mt[1], 0, 1), hasta: new Date(+mt[1], 11, 31), txt: "Temporada " + mt[1] };
+  if (I.per === "todo") return { desde: null, hasta: null, txt: "Todas las temporadas" };
   if (I.per === "30" || I.per === "90") { const d = new Date(hoy); d.setDate(d.getDate() - Number(I.per)); return { desde: d, hasta: null, txt: "Últimos " + I.per + " días" }; }
   if (I.per === "fechas") { const d = I.desde ? isoToDate(I.desde) : null, h = I.hasta ? isoToDate(I.hasta) : null; return { desde: d, hasta: h, txt: (d ? dLong(d) : "Inicio") + " – " + (h ? dLong(h) : "hoy") }; }
   return { desde: null, hasta: null, txt: "Temporada" + (S.config.temporada ? " " + S.config.temporada : "") };
@@ -1440,7 +1461,7 @@ function ventana() {
       <div class="fgrid">${navigator.canShare ? '<button class="btn pri" data-act="inf-share">Compartir</button>' : ""}<button class="btn ${navigator.canShare ? "" : "pri"}" data-act="inf-dl" ${navigator.canShare ? "" : 'style="grid-column:1/-1"'}>Descargar ${I.formato === "pdf" ? "PDF" : "ZIP"}</button></div>
       <button class="linkbtn" data-act="inf-again">Generar con otro periodo o formato</button>` : `
     <div class="chips" role="group" aria-label="Formato">${[["zip", "ZIP · un PDF por jugador"], ["pdf", "Un solo PDF"]].map(f => `<button class="fchip" aria-pressed="${(I.formato || "zip") === f[0]}" data-act="inf-fmt" data-v="${f[0]}" ${I.busy ? "disabled" : ""}>${f[1]}</button>`).join("")}</div>
-    <div class="chips" role="group" aria-label="Periodo">${PERIODOS.map(p => `<button class="fchip" aria-pressed="${I.per === p[0]}" data-act="inf-per" data-v="${p[0]}" ${I.busy ? "disabled" : ""}>${p[1]}</button>`).join("")}</div>
+    <div class="chips" role="group" aria-label="Periodo">${periodos().map(p => `<button class="fchip" aria-pressed="${I.per === p[0]}" data-act="inf-per" data-v="${p[0]}" ${I.busy ? "disabled" : ""}>${p[1]}</button>`).join("")}</div>
     ${I.per === "fechas" ? `<div class="fgrid"><label class="f">Desde<input type="date" id="inf-desde" value="${esc(I.desde || "")}"></label><label class="f">Hasta<input type="date" id="inf-hasta" value="${esc(I.hasta || "")}"></label></div>` : ""}
     <p class="hint">Mismo contenido que el informe individual, de: <b>${esc(rango(I).txt)}</b>. Sin comparaciones con el equipo. Puede tardar unos minutos: deja la pantalla encendida y esta ventana abierta.</p>
     ${I.err ? `<div class="banner err">${esc(I.err)}</div>` : ""}
@@ -1453,7 +1474,7 @@ function ventana() {
     ${I.blob ? `<div class="banner ok">Listo: ${esc(I.name)} (${I.paginas} ${I.paginas === 1 ? "página" : "páginas"}).</div>
       <div class="fgrid">${navigator.canShare ? '<button class="btn pri" data-act="inf-share">Compartir</button>' : ""}<button class="btn ${navigator.canShare ? "" : "pri"}" data-act="inf-dl" ${navigator.canShare ? "" : 'style="grid-column:1/-1"'}>Descargar</button></div>
       <button class="linkbtn" data-act="inf-again">Generar con otro periodo</button>` : `
-    <div class="chips" role="group" aria-label="Periodo">${PERIODOS.map(p => `<button class="fchip" aria-pressed="${I.per === p[0]}" data-act="inf-per" data-v="${p[0]}">${p[1]}</button>`).join("")}</div>
+    <div class="chips" role="group" aria-label="Periodo">${periodos().map(p => `<button class="fchip" aria-pressed="${I.per === p[0]}" data-act="inf-per" data-v="${p[0]}">${p[1]}</button>`).join("")}</div>
     ${I.per === "fechas" ? `<div class="fgrid"><label class="f">Desde<input type="date" id="inf-desde" value="${esc(I.desde || "")}"></label><label class="f">Hasta<input type="date" id="inf-hasta" value="${esc(I.hasta || "")}"></label></div>` : ""}
     <p class="hint">Incluye datos del jugador, partidos, asistencia, tests físicos, evaluación formativa, lesiones y sanciones de: <b>${esc(R.txt)}</b>. No incluye comparaciones con el equipo.</p>
     ${I.err ? `<div class="banner err">${esc(I.err)}</div>` : ""}
@@ -1523,7 +1544,7 @@ async function generarTodos() {
     I.err = e && e.code === "sin_libreria" ? "Se necesita señal la primera vez para preparar el generador. Conéctate e intenta de nuevo." : "No se pudo generar el archivo: " + ((e && e.message) || "error");
   } finally { ventana(); }
 }
-window.__informe = { abrir: id => { I = { id, per: "temp", desde: "", hasta: "" }; ventana(); }, abrirTodos: () => { I = { todos: true, per: "temp", desde: "", hasta: "" }; ventana(); }, estado: () => I };
+window.__informe = { abrir: id => { I = { id, per: perDef(), desde: "", hasta: "" }; ventana(); }, abrirTodos: () => { I = { todos: true, per: perDef(), desde: "", hasta: "" }; ventana(); }, estado: () => I };
 document.addEventListener("click", async ev => {
   const t = ev.target.closest("[data-act^='inf-']"); if (!t) return;
   const a = t.dataset.act;
@@ -2097,7 +2118,7 @@ const DIAS3 = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 window.calFusionar = function (r) {
   const clave = (f, rv) => (f ? f.getTime() : "") + "|" + String(rv || "").trim().toLowerCase();
   const jugados = new Set(S.partidos.map(p => clave(p.fecha, p.rival)));
-  S.cal = (r.cal || []).map((x, i) => x && x[3] ? { row: i + 2, id: x[0] || "", fecha: pDate(x[1]), hora: x[2] || "", rival: x[3], comp: x[4] || "", loc: x[5] || "", cancha: x[6] || "", cit: x[7] || "", nota: x[8] || "", estado: x[9] || "Programado", cat: /2010/.test(String(x[10] || "")) ? "2010" : "2011" } : null).filter(Boolean);
+  S.cal = (r.cal || []).map((x, i) => x && x[3] ? { row: i + 2, id: x[0] || "", fecha: pDate(x[1]), hora: x[2] || "", rival: x[3], comp: x[4] || "", loc: x[5] || "", cancha: x[6] || "", cit: x[7] || "", nota: x[8] || "", estado: x[9] || "Programado", cat: catNorm(x[10]) } : null).filter(Boolean);
   S.calFilas = (r.cal || []).length;
   const hoy = today0(), visto = new Set(), out = [];
   S.cal.forEach(c => { if (!c.fecha || c.fecha < hoy || /cancel/i.test(c.estado)) return; const k = clave(c.fecha, c.rival); if (jugados.has(k) || visto.has(k)) return; visto.add(k); out.push(Object.assign({ src: "cal" }, c)); });
@@ -2140,7 +2161,7 @@ function calVentana() {
       <datalist id="cal-rivales">${rivales.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
       <label class="f">Competición<input id="cal-comp" list="cal-comps" autocomplete="off" value="${esc(c.comp || "")}"></label>
       <datalist id="cal-comps">${comps.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
-      <label class="f">Categoría del torneo<select id="cal-cat">${["2011", "2010"].map(x => `<option ${x === (c.cat || "2011") ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+      <label class="f">Categoría del torneo<select id="cal-cat">${["2011", "2010", "Sub-17"].map(x => `<option ${x === (c.cat || "2011") ? "selected" : ""}>${x}</option>`).join("")}</select></label>
       <label class="f">Localía<select id="cal-loc">${["", "Local", "Visitante", "Neutral"].map(x => `<option ${x === c.loc ? "selected" : ""} value="${x}">${x || "—"}</option>`).join("")}</select></label>
       <label class="f">Cancha / sede<input id="cal-cancha" value="${esc(c.cancha || "")}" placeholder="Ej. Ciudad Jaguares"></label>
       <label class="f">Citación<input type="time" id="cal-cit" value="${hhmm(c.cit)}"></label>
@@ -2697,7 +2718,7 @@ window.microDe = function (f) {
     });
     filas.sort((a, b) => a.f - b.f);
     const faltas = filas.filter(r => r.falta && !/excus|justific|permiso|lesi/i.test(r.det)).length, excus = filas.filter(r => r.falta).length - faltas;
-    const cargas = loadsOf(j.id); const primera = cargas.length ? Math.min(...cargas.map(l => +l.f)) : null;
+    const cargas = loadsOf(j.id); const rg = regreso(), primera = rg ? +rg.desde : cargas.length ? Math.min(...cargas.map(l => +l.f)) : null;
     const diasDatos = primera ? Math.min(28, Math.floor((hoy - primera) / 864e5) + 1) : 0;
     const ratio = c7 != null && c28 ? c7 / c28 : null;
     // --- bienestar ---
@@ -2717,7 +2738,7 @@ window.microDe = function (f) {
     let fr = `<b>${col}</b>${partes.length ? " por " + esc(partes.join("; ")) : ""}.`;
     if (ult && (bajaron.length || bajos.length)) fr += ` En el bienestar ${bajaron.length ? "bajaron " + esc(y(bajaron)) : ""}${bajaron.length && bajos.length ? " y tiene " : bajos.length ? "tiene " : ""}${esc(y(bajos))}.`;
     else if (ult && s.bien != null) fr += ` Bienestar ${f0(s.bien)}${s.bien >= bb ? ", sin caídas importantes" : ""}.`;
-    if (acwr == null) fr += ` El ACWR está en calibración (lleva ${diasDatos} de 28 días con datos).`;
+    if (acwr == null) fr += ` El ACWR está en calibración (${rg ? "día " + diasDatos + " de 28 desde el regreso del receso" : "lleva " + diasDatos + " de 28 días con datos"}).`;
     else if (acwr < lo) fr += ` Carga baja: hizo el ${Math.round(ratio * 100)} % de lo habitual${faltas ? ` (faltó ${faltas} ${faltas === 1 ? "sesión" : "sesiones"})` : ""}.`;
     else if (acwr > hi) fr += ` Carga alta: hizo el ${Math.round(ratio * 100)} % de lo habitual.`;
     else fr += ` Carga estable (ACWR ${f2(acwr)}).`;
