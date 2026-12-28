@@ -360,8 +360,8 @@ async function loadSheetMatches(){
 }
 
 /* v4.26.6 · Categoría del torneo (el mismo grupo 2011 juega en categoría 2011 y en 2010). Se guarda en Partidos!N. */
-const CATS=["2011","2010"];
-function catNorm(v){const m=/(20\d\d)/.exec(String(v||""));return m&&CATS.includes(m[1])?m[1]:"2011"}
+const CATS=["2011","2010","Sub-17"];
+function catNorm(v){if(/sub\W*17/i.test(String(v||"")))return "Sub-17";const m=/(20\d\d)/.exec(String(v||""));return m&&CATS.includes(m[1])?m[1]:"2011"}
 /* v4.26.6 · Equipo del rival: «Club · Equipo» en la columna Rival (el escudo sale del club) */
 function clubDe(n){return String(n||"").split(" · ")[0].trim()}
 function eqDe(n){const i=String(n||"").indexOf(" · ");return i<0?"":String(n).slice(i+3).trim()}
